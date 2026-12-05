@@ -8,6 +8,7 @@
 //#include <string.h>
 //#include <strings.h>
 //#include <ctype.h>
+#include <stdio.h>
 
 /* =========================================
    STRING MANIPULATION
@@ -32,6 +33,7 @@ char *my_stpcpy(char *restrict dst, const char *restrict src)
 char *my_strcpy(char *restrict dst, const char *restrict src)
 {
 
+    
 }
 
 char *my_strcat(char *restrict dst, const char *restrict src)
@@ -85,27 +87,76 @@ char *my_strcasestr(const char *haystack, const char *needle)
 
 void *my_memcpy(void *restrict dest, const void *restrict src, size_t n)
 {
+  unsigned char *d = dest;
+  const unsigned char *s = src;
+
+  for(size_t i = 0; i < n; i++) 
+  {
+    d[i] = s[i];
+  }
+  return d;
 
 }
 
 void *my_memmove(void *dest, const void *src, size_t n)
 {
+  char* d = dest;
+  const char* s = src;
 
+  if (d > s)
+  {
+    for (size_t i = n; i > 0; i--)
+    {
+     d[i-1] = s[i-1];
+    }
+  }
+  else
+  {
+    for (size_t i = 0; i < n; i++)
+    {
+      d[i] = s[i];
+    }
+  }
+  return d;
 }
 
 void *my_memset(void *s, int c, size_t n)
 {
-
+  char *p = s;
+  for(size_t i = 0; i < n; i++)
+  {
+    p[i] = c;
+  }
+  return p;
 }
 
 int my_memcmp(const void *s1, const void *s2, size_t n)
 {
-
+  const unsigned char* a = s1;
+  const unsigned char* b = s2;
+  
+  for(size_t i = 0; i < n; i++)
+  { 
+    if (a[i] != b[i])
+    {
+      return (a[i] - b[i]); 
+    }
+  }
+  return 0;
 }
 
 void *my_memchr(const void *s, int c, size_t n)
 {
-
+  const unsigned char* p = s;
+  
+  for (size_t i = 0; i <n; i++)
+  {
+    if(p[i] == (unsigned char)c)
+    {
+      return (void *)(&p[i]);
+    }
+  }
+  return NULL;
 }
 
 /* =========================================
