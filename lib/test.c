@@ -175,16 +175,40 @@ static void test_strcpy_family(void)
   CMP_BUF("strcat empty dst",   my_strcat, strcat, "",      buf, "world");
 }
 
+static void test_strcmp(void)
+{
+  puts("--- strcmp ---");
+  CMP_SGN("equal",              my_strcmp, strcmp, "hello", "hello");
+  CMP_SGN("a is prefix of b",   my_strcmp, strcmp, "hello", "hello!");
+  CMP_SGN("b is prefix of a",   my_strcmp, strcmp, "hello!", "hello");
+  CMP_SGN("both empty",         my_strcmp, strcmp, "", "");
+  CMP_SGN("embedded null",      my_strcmp, strcmp, "ab\0cd", "ab\0ce");
+  CMP_SGN("high vs low byte",   my_strcmp, strcmp, "\xff", "\x01");
+}
+
+static void test_strncmp(void)
+{
+  puts("--- strncmp ---");
+  CMP_SGN("n = 0",              my_strncmp, strncmp, "abc", "xyz", 0);
+  CMP_SGN("diff at n (ignored)", my_strncmp, strncmp, "hello", "hella", 4);
+  CMP_SGN("n huge, equal",      my_strncmp, strncmp, "abc", "abc", 100);
+  CMP_SGN("n huge, prefix",     my_strncmp, strncmp, "abc", "abcd", 100);
+  CMP_SGN("embedded null",      my_strncmp, strncmp, "ab\0cd", "ab\0ce", 5);
+  CMP_SGN("high vs low byte",   my_strncmp, strncmp, "\xff", "\x01", 1);
+}
+
 int main(void)
 {
-   test_strlen();
-   test_memcmp();
-   test_memchr();
-   test_strrchr_and_strchr();
-   test_memcpy();
-   test_memmove();
-   test_memset();
-   test_strcpy_family();
+  test_strlen();
+  test_memcmp();
+  test_memchr();
+  test_strrchr_and_strchr();
+  test_memcpy();
+  test_memmove();
+  test_memset();
+  test_strcpy_family();
+  test_strcmp();
+  test_strncmp();
   return 0;
 }
 
