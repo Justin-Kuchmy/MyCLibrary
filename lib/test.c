@@ -1,3 +1,4 @@
+
 #define _GNU_SOURCE
 #include "lib.h"
 #include <stddef.h>
@@ -18,8 +19,15 @@ static ptrdiff_t off(const void *p, const void *base)
 /* Render first n bytes of a buffer: printable as-is, everything else as '.' */
 static void render(char *dst, const char *buf, size_t n)
 {
-  for (size_t i = 0; i < n; i++)
-    dst[i] = (buf[i] >= 32 && buf[i] < 127) ? buf[i] : '.';
+  size_t size = my_strlen(buf);
+  for (size_t i = 0; i < n; i++) {
+    if (i < size) {
+      dst[i] = (buf[i] >= 32 && buf[i] < 127) ? buf[i] : '.'; 
+    }
+    else {
+      dst[i] = '.';
+    }
+  }
   dst[n] = '\0';
 }
 
@@ -58,6 +66,23 @@ static void render(char *dst, const char *buf, size_t n)
   printf("%-26s mine: ret=%-3td [%s]  libc: ret=%-3td [%s]  %s\n", \
          label, rm_, sm_, rr_, sr_, same_ ? "" : "<-- DIFF"); \
 } while (0)
+
+// Calls both functions, renders up to 20 chars of each result (NULL -> ""),
+//and prints whether both the returned pointers and rendered text match.
+#define CMP_STR(label, mine, ref, ...) do { \
+  const char *m_ = mine(__VA_ARGS__); \
+  const char *r_ = ref(__VA_ARGS__); \
+  char bm_[21]; \
+  char br_[21]; \
+  const char * mStr = m_ ? m_ : ""; \
+  const char * rStr = r_ ? r_ : ""; \
+  render(bm_, mStr, 20); \
+  render(br_, rStr, 20); \
+  int same_ = (m_ == r_) && memcmp(bm_, br_, sizeof bm_) == 0; \
+  printf("%-26s mine: [%s] libc: [%s] %s\n", label, bm_, br_, same_? "" : "<-- DIFF"); \
+} while (0)
+
+
 
 /* ---------- tests ---------- */
 
@@ -148,7 +173,7 @@ static void test_memset(void)
 {
   puts("--- memset ---");
   CMP_BUF("10 x 'c'",           my_memset, memset, "",      buf, 'c', 10);
-  CMP_BUF("n = 0",              my_memset, memset, "hello", buf, 'x', 0);
+  CMP_BUF("n = 0",              my_memset, memset, "hello", buf, 'x', (0));
   CMP_BUF("zero fill",          my_memset, memset, "hello", buf, 0, 5);
   CMP_BUF("int > 255 as c",     my_memset, memset, "hello", buf, 'a' + 256, 5);
 }
@@ -163,10 +188,10 @@ static void test_strcpy_family(void)
 
   puts("--- strncpy / stpncpy ---");
   CMP_BUF("strncpy pads",       my_strncpy, strncpy, "xxxxxxxx", buf, "hi", 6);
-  CMP_BUF("strncpy truncates",  my_strncpy, strncpy, "xxxxxxxx", buf, "hello", 3);
-  CMP_BUF("strncpy n = 0",      my_strncpy, strncpy, "xxxxxxxx", buf, "hello", 0);
+  CMP_BUF("strncpy truncates",  my_strncpy, strncpy, "xxxxxxxx", buf, "hello", (3));
+  CMP_BUF("strncpy n = 0",      my_strncpy, strncpy, "xxxxxxxx", buf, "hello", (0));
   CMP_BUF("stpncpy pads",       my_stpncpy, stpncpy, "xxxxxxxx", buf, "hi", 6);
-  CMP_BUF("stpncpy truncates",  my_stpncpy, stpncpy, "xxxxxxxx", buf, "hello", 3);
+  CMP_BUF("stpncpy truncates",  my_stpncpy, stpncpy, "xxxxxxxx", buf, "hello", (3));
   CMP_BUF("stpncpy exact fit",  my_stpncpy, stpncpy, "xxxxxxxx", buf, "hello", 5);
 
   puts("--- strcat ---");
@@ -197,8 +222,35 @@ static void test_strncmp(void)
   CMP_SGN("high vs low byte",   my_strncmp, strncmp, "\xff", "\x01", 1);
 }
 
+static void test_strstr(void)
+{
+  puts("--- strstr ---");
+  CMP_STR("found at start",      my_strstr, strstr, "hello", "hel");
+  CMP_STR("found at end",        my_strstr, strstr, "hello", "llo");
+  CMP_STR("empty needle",        my_strstr, strstr, "hello", "");
+  CMP_STR("partial then real",   my_strstr, strstr, "aaab", "aab");
+  CMP_STR("not found",           my_strstr, strstr, "hello", "xyz");
+  CMP_STR("found middle",        my_strstr, strstr, "hello world", "lo w");
+}
+
+static void test_strcasestr(void)
+{
+  puts("--- strcasestr ---");
+  CMP_STR("mixed case",          my_strcasestr, strcasestr, "helloWorld", "wor");
+  CMP_STR("needle upper",        my_strcasestr, strcasestr, "hello world", "WORLD");
+  CMP_STR("empty needle",        my_strcasestr, strcasestr, "hello", "");
+  CMP_STR("partial then real",   my_strcasestr, strcasestr, "wowor", "WOR");
+  CMP_STR("not found",           my_strcasestr, strcasestr, "hello", "xyz");
+  CMP_STR("needle longer",       my_strcasestr, strcasestr, "hi", "HIGHER");
+  CMP_STR("high bit char",       my_strcasestr, strcasestr, "caf\x80", "CAF\x80");
+  CMP_STR("high bit needle",     my_strcasestr, strcasestr, "abc\xff", "FF");
+  CMP_STR("utf8-ish bytes",      my_strcasestr, strcasestr, "na\xc3\xafve", "\xc3\x9f");
+
+}
+
 int main(void)
 {
+  
   test_strlen();
   test_memcmp();
   test_memchr();
@@ -208,7 +260,10 @@ int main(void)
   test_memset();
   test_strcpy_family();
   test_strcmp();
-  test_strncmp();
+  test_strncmp(); 
+  test_strstr();
+  test_strcasestr();
+ 
   return 0;
 }
 
